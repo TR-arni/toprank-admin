@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TopRank Admin Platform</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#f8f9fb;color:#111827}
+input,select,textarea,button{font-family:inherit}
+.app{display:flex;min-height:100vh}
+.side{width:185px;background:#1e1b4b;color:#fff;display:flex;flex-direction:column;flex-shrink:0;transition:width .2s;overflow:hidden}
+.side.collapsed{width:46px}
+.side-head{padding:10px 9px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:6px;cursor:pointer}
+.side-logo{width:24px;height:24px;border-radius:5px;background:#6366f1;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;flex-shrink:0}
+.side nav{padding:5px 4px;flex:1}
+.nav-item{display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:5px;cursor:pointer;margin-bottom:1px;color:rgba(255,255,255,.5);font-weight:400;font-size:11px;transition:background .1s}
+.nav-item.active{background:rgba(99,102,241,.22);color:#c7d2fe;font-weight:600}
+.nav-item:hover{background:rgba(99,102,241,.12)}
+.side-footer{padding:7px 9px;border-top:1px solid rgba(255,255,255,.08)}
+.main{flex:1;padding:16px 20px;max-width:850px;overflow-y:auto}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.05);border:1px solid #e5e7eb;padding:16px;margin-bottom:10px}
+.badge{padding:1px 7px;border-radius:10px;font-size:10px;font-weight:600;text-transform:capitalize;white-space:nowrap;display:inline-block}
+.badge-pending{background:#f59e0b18;color:#f59e0b}
+.badge-approved{background:#10b98118;color:#10b981}
+.badge-rejected{background:#ef444418;color:#ef4444}
+.badge-admin{background:#6366f118;color:#6366f1}
+.btn{border:none;border-radius:6px;padding:7px 16px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;color:#fff}
+.btn-sm{padding:4px 10px;font-size:11px}
+.btn-indigo{background:#6366f1}.btn-amber{background:#f59e0b}.btn-green{background:#10b981}
+.btn-rose{background:#ef4444}.btn-sky{background:#0ea5e9}.btn-purple{background:#8b5cf6}.btn-slate{background:#64748b}
+.btn:disabled{background:#9ca3af;cursor:not-allowed}
+.form-group{margin-bottom:10px}
+.form-label{display:block;font-size:11px;font-weight:600;color:#374151;margin-bottom:2px}
+.form-input,.form-select,.form-textarea{width:100%;padding:6px 9px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;outline:none}
+.form-textarea{min-height:50px;resize:vertical}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{text-align:left;padding:5px 6px;color:#6b7280;font-weight:600;font-size:9px;text-transform:uppercase;white-space:nowrap}
+td{padding:5px 6px}
+tr+tr{border-top:1px solid #f3f4f6}
+thead tr{border-bottom:2px solid #e5e7eb !important}
+.toast{background:#ecfdf5;border:1px solid #6ee7b7;border-radius:7px;padding:7px 11px;margin-bottom:10px;display:flex;align-items:center;gap:5px;font-size:12px;color:#065f46}
+.progress-bar{background:#f3f4f6;border-radius:5px;height:6px;overflow:hidden;margin-top:2px}
+.progress-fill{height:100%;border-radius:5px;transition:width .3s}
+.stat-tile{background:#fff;border-radius:8px;padding:12px;border:1px solid #e5e7eb;cursor:pointer}
+.stat-tile:hover{box-shadow:0 4px 12px rgba(0,0,0,.06)}
+.login-bg{display:flex;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#1e1b4b,#312e81,#4338ca);padding:20px}
+.login-card{background:#fff;border-radius:16px;padding:30px;max-width:380px;width:100%;box-shadow:0 25px 60px rgba(0,0,0,.35)}
+.login-logo{width:52px;height:52px;border-radius:13px;background:#6366f1;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#fff;margin-bottom:8px}
+.err-box{background:#fef2f2;border:1px solid #fca5a5;border-radius:6px;padding:7px 10px;margin-bottom:10px;font-size:11px;color:#ef4444}
+@media(max-width:700px){.side{width:46px !important}.side .side-label,.side .side-text{display:none !important}.main{padding:12px}.grid-2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script type="text/babel">
+const {useState,useEffect,useCallback} = React;
+
+// CONFIG
+const YEAR=2025,DEF_PTO=10,DEF_SICK=5,MED_CAP=1500;
+const LEAVE_TYPES=["PTO (Vacation)","Sick Leave","Wellness","Personal","Emergency","Bereavement","Maternity/Paternity"];
+const PTO_CATS=["PTO (Vacation)","Personal","Wellness"],SICK_CATS=["Sick Leave"];
+const EXP_TYPES=["Business","Travel","Software/Tools","Office Supplies","Client Entertainment","Training/Education","Other"];
+const MED_CATS=["Doctor Visit","Dental","Vision/Eye Care","Prescription Medicine","Lab Tests","Hospitalization","Mental Health","Other Medical"];
+const OB_TPL=[
+  {cat:"Day 1 — Welcome",items:["Welcome email sent","Asana workspace access","Slack/Teams access","Company email created","Shared drives access","Introduce to team"]},
+  {cat:"Week 1 — Setup",items:["Equipment confirmed","Role overview meeting","Handbook shared","PTO system walkthrough","Manager goals meeting","Asana access"]},
+  {cat:"Week 2 — Integration",items:["Shadow team members","First task assigned","Brand guidelines review","Client accounts intro","1-on-1 check-in"]},
+  {cat:"30 Days — Checkpoint",items:["Performance check-in","Feedback survey","System access confirmed","60-day goal-setting"]}
+];
+const TEAM=[
+  {id:"arni",name:"Arni Aristain",email:"arni@pageoneecom.com",role:"Operations Manager",loc:"PH",isUS:false,isAdmin:true,pin:"arni2025"},
+  {id:"josh",name:"Josh Phillippi",email:"josh.phillippi@pageoneecom.com",role:"Co-Founder",loc:"US",isUS:true,isAdmin:true,pin:"josh2025"},
+  {id:"courtney",name:"Courtney Beldon",email:"courtney@pageoneecom.com",role:"Team Member",loc:"US",isUS:true,isAdmin:false,pin:"courtney2025"},
+  {id:"zach",name:"Zach Shanno",email:"zach@pageoneecom.com",role:"Team Member",loc:"US",isUS:true,isAdmin:false,pin:"zach2025"},
+  {id:"zane",name:"Zane Jones",email:"zane@thetoprankagency.com",role:"Chief Strategy Officer",loc:"US",isUS:true,isAdmin:false,pin:"zane2025"},
+  {id:"shai",name:"Shai Mati",email:"shai@thetoprankagency.com",role:"Team Member",loc:"IL",isUS:false,isAdmin:false,pin:"shai2025"},
+  {id:"kayl",name:"Kayl Dela Peña",email:"kayl@pageoneecom.com",role:"Team Member",loc:"PH",isUS:false,isAdmin:false,pin:"kayl2025"},
+];
+
+// STORAGE — uses localStorage for hosted version
+const SK={leaves:"tr-lv",expenses:"tr-ex",medical:"tr-md",onboarding:"tr-ob",passwords:"tr-pw",credits:"tr-cr"};
+function ld(k,fb){try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb}catch{return fb}}
+function sv(k,d){try{localStorage.setItem(k,JSON.stringify(d))}catch(e){console.error(e)}}
+
+function getCredits(cr,mid){const c=cr[mid];return{pto:c?.pto??DEF_PTO,sick:c?.sick??DEF_SICK,med:c?.med??MED_CAP}}
+function getBal(lv,cr,mid){const c=getCredits(cr,mid),a=lv.filter(l=>l.mid===mid&&l.status==="approved"),pu=a.filter(l=>PTO_CATS.includes(l.type)).reduce((s,l)=>s+(l.days||0),0),su=a.filter(l=>SICK_CATS.includes(l.type)).reduce((s,l)=>s+(l.days||0),0);return{pu,pl:Math.max(0,c.pto-pu),su,sl:Math.max(0,c.sick-su),pm:c.pto,sm:c.sick}}
+function getMU(md,mid){return md.filter(m=>m.mid===mid&&m.status==="approved").reduce((s,m)=>s+(m.amount||0),0)}
+
+// Sync to Asana
+function syncAsana(type,entry){
+  try{fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,messages:[{role:"user",content:`Create Asana task in project 1208846240999571: "${entry.name} — ${type}" notes: ${JSON.stringify(entry)}. Respond DONE.`}],mcp_servers:[{type:"url",url:"https://mcp.asana.com/sse",name:"asana-mcp"}]})})}catch{}
+}
+
+// UI Helpers
+function Badge({s}){const m={pending:"badge-pending",approved:"badge-approved",rejected:"badge-rejected",admin:"badge-admin"};return <span className={`badge ${m[s]||"badge-pending"}`}>{s}</span>}
+function Toast({msg,onClose}){return msg?<div className="toast"><span style={{color:"#10b981"}}>✓</span><span style={{flex:1}}>{msg}</span><span onClick={onClose} style={{cursor:"pointer",opacity:.5}}>✕</span></div>:null}
+function PBar({used,total,color="#6366f1",label}){const p=total>0?Math.min(100,used/total*100):0;return<div style={{marginBottom:6}}><div style={{display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:2}}><span style={{fontWeight:600}}>{label}</span><span style={{color:"#6b7280"}}>{used}/{total}</span></div><div className="progress-bar"><div className="progress-fill" style={{width:p+"%",background:p>90?"#ef4444":p>70?"#f59e0b":color}}/></div></div>}
+
+// ===== LOGIN =====
+function Login({onLogin,pw}){
+  const[sid,setSid]=useState(""),
+  [pin,setPin]=useState(""),
+  [err,setErr]=useState(""),
+  [show,setShow]=useState(false);
+  const go=()=>{
+    if(!sid||!pin)return setErr("Select name and enter password.");
+    const m=TEAM.find(t=>t.id===sid);
+    if(pin!==(pw[sid]||m.pin))return setErr("Incorrect password.");
+    onLogin(m);
+  };
+  return<div className="login-bg"><div className="login-card">
+    <div style={{textAlign:"center",marginBottom:22}}><div className="login-logo">TR</div><h1 style={{fontSize:19,fontWeight:700}}>TopRank Admin Platform</h1><p style={{color:"#6b7280",fontSize:12}}>Sign in to continue</p></div>
+    {err&&<div className="err-box">{err}</div>}
+    <div className="form-group"><label className="form-label">Name</label><select className="form-select" value={sid} onChange={e=>{setSid(e.target.value);setErr("")}} style={{padding:"9px 11px"}}><option value="">Select your name...</option>{TEAM.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
+    <div className="form-group" style={{marginBottom:16}}><label className="form-label">Password</label><div style={{position:"relative"}}><input type={show?"text":"password"} className="form-input" value={pin} onChange={e=>{setPin(e.target.value);setErr("")}} onKeyDown={e=>e.key==="Enter"&&go()} placeholder="Enter password" style={{padding:"9px 36px 9px 11px"}} /><span onClick={()=>setShow(!show)} style={{position:"absolute",right:9,top:"50%",transform:"translateY(-50%)",cursor:"pointer",color:"#9ca3af",fontSize:12}}>{show?"🙈":"👁"}</span></div></div>
+    <button onClick={go} className="btn btn-indigo" style={{width:"100%",justifyContent:"center",padding:9,fontSize:13}}>🔒 Sign In</button>
+    <p style={{fontSize:10,color:"#9ca3af",textAlign:"center",marginTop:12}}>Default: <code style={{background:"#f3f4f6",padding:"0 3px",borderRadius:2}}>firstname2025</code></p>
+  </div></div>;
+}
+
+// ===== DASHBOARD =====
+function Dash({data,go,user}){
+  const b=getBal(data.leaves,data.credits,user.id),cr=getCredits(data.credits,user.id),mu=user.isUS?0:getMU(data.medical,user.id);
+  const myP=[...data.leaves,...data.expenses,...data.medical].filter(x=>x.mid===user.id&&x.status==="pending").length;
+  const allP=user.isAdmin?[...data.leaves,...data.expenses,...data.medical].filter(x=>x.status==="pending").length:0;
+  return<div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
+      <div><h2 style={{fontSize:18,fontWeight:700}}>Welcome, {user.name.split(" ")[0]} 👋</h2><p style={{color:"#6b7280",fontSize:12}}>TopRank Agency {user.isAdmin&&<Badge s="admin"/>}</p></div>
+      {user.isAdmin&&allP>0&&<div onClick={()=>go("records")} style={{background:"#f59e0b15",border:"1px solid #f59e0b40",borderRadius:7,padding:"5px 10px",cursor:"pointer",fontSize:11,fontWeight:600,color:"#92400e"}}>🔔 {allP} pending</div>}
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:9,marginBottom:14}}>
+      <div className="stat-tile" onClick={()=>go("tracker")}><div style={{fontSize:10,color:"#6b7280",marginBottom:3}}>PTO Balance</div><div style={{fontSize:20,fontWeight:700,color:"#6366f1"}}>{b.pl} <span style={{fontSize:11,fontWeight:400}}>days</span></div><div style={{fontSize:9,color:"#9ca3af"}}>{b.pu} of {b.pm} used</div></div>
+      <div className="stat-tile" onClick={()=>go("tracker")}><div style={{fontSize:10,color:"#6b7280",marginBottom:3}}>Sick Leave</div><div style={{fontSize:20,fontWeight:700,color:"#ef4444"}}>{b.sl} <span style={{fontSize:11,fontWeight:400}}>days</span></div><div style={{fontSize:9,color:"#9ca3af"}}>{b.su} of {b.sm} used</div></div>
+      {!user.isUS&&<div className="stat-tile" onClick={()=>go("medical")}><div style={{fontSize:10,color:"#6b7280",marginBottom:3}}>Medical Reimb.</div><div style={{fontSize:20,fontWeight:700,color:"#8b5cf6"}}>${(cr.med-mu).toFixed(0)}</div><div style={{fontSize:9,color:"#9ca3af"}}>${mu.toFixed(0)} of ${cr.med} used</div></div>}
+      <div className="stat-tile"><div style={{fontSize:10,color:"#6b7280",marginBottom:3}}>My Pending</div><div style={{fontSize:20,fontWeight:700,color:"#f59e0b"}}>{myP}</div><div style={{fontSize:9,color:"#9ca3af"}}>awaiting approval</div></div>
+    </div>
+    <div className="card"><h3 style={{fontSize:12,fontWeight:600,marginBottom:6}}>Your Balances — {YEAR}</h3><PBar used={b.pu} total={b.pm} color="#6366f1" label="PTO"/><PBar used={b.su} total={b.sm} color="#ef4444" label="Sick Leave"/>{!user.isUS&&<PBar used={mu} total={cr.med} color="#8b5cf6" label={`Medical ($${cr.med})`}/>}</div>
+    <div className="card"><h3 style={{fontSize:12,fontWeight:600,marginBottom:6}}>Quick Actions</h3><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+      <button className="btn btn-sm btn-indigo" onClick={()=>go("leave")}>📅 Leave</button>
+      <button className="btn btn-sm btn-amber" onClick={()=>go("expense")}>💰 Expense</button>
+      {!user.isUS&&<button className="btn btn-sm btn-purple" onClick={()=>go("medical")}>🏥 Medical</button>}
+      <button className="btn btn-sm btn-green" onClick={()=>go("tracker")}>📊 Tracker</button>
+      {user.isAdmin&&<button className="btn btn-sm btn-sky" onClick={()=>go("records")}>🛡 Approvals</button>}
+      {user.isAdmin&&<button className="btn btn-sm btn-slate" onClick={()=>go("manage")}>✏️ Credits</button>}
+    </div></div>
+  </div>;
+}
+
+// ===== LEAVE =====
+function LeavePg({data,setData,user,toast,setToast}){
+  const[f,setF]=useState({type:"",from:"",to:"",reason:""}),
+  [busy,setBusy]=useState(false),
+  b=getBal(data.leaves,data.credits,user.id),
+  days=f.from&&f.to?Math.max(1,Math.round((new Date(f.to)-new Date(f.from))/864e5)+1):0;
+  const submit=()=>{
+    if(!f.type||!f.from||!f.to||!f.reason)return alert("Fill all fields.");
+    if(PTO_CATS.includes(f.type)&&days>b.pl)return alert(`Only ${b.pl} PTO days left.`);
+    if(SICK_CATS.includes(f.type)&&days>b.sl)return alert(`Only ${b.sl} sick days left.`);
+    setBusy(true);
+    const e={id:Date.now(),mid:user.id,name:user.name,email:user.email,type:f.type,from:f.from,to:f.to,days,reason:f.reason,status:"pending",date:new Date().toISOString().slice(0,10)};
+    const u=[...data.leaves,e];sv(SK.leaves,u);setData(d=>({...d,leaves:u}));syncAsana("Leave",e);
+    setF({type:"",from:"",to:"",reason:""});setBusy(false);setToast(`Leave submitted — ${f.type}, ${days}d.`);
+  };
+  return<div><h2 style={{fontSize:16,fontWeight:700,marginBottom:10}}>📅 Leave Request</h2><Toast msg={toast} onClose={()=>setToast("")}/>
+    <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}><div style={{background:"#eef2ff",borderRadius:6,padding:"3px 10px",fontSize:11,fontWeight:600,color:"#6366f1"}}>PTO: {b.pl}/{b.pm}</div><div style={{background:"#fef2f2",borderRadius:6,padding:"3px 10px",fontSize:11,fontWeight:600,color:"#ef4444"}}>Sick: {b.sl}/{b.sm}</div></div>
+    <div className="card"><div className="grid-2">
+      <div className="form-group"><label className="form-label">Name</label><input className="form-input" value={user.name} disabled style={{background:"#f9fafb"}}/></div>
+      <div className="form-group"><label className="form-label">Email</label><input className="form-input" value={user.email} disabled style={{background:"#f9fafb"}}/></div>
+      <div className="form-group"><label className="form-label">Leave Type *</label><select className="form-select" value={f.type} onChange={e=>setF({...f,type:e.target.value})}><option value="">Select...</option>{LEAVE_TYPES.map(o=><option key={o}>{o}</option>)}</select></div>
+      <div className="form-group"><label className="form-label">Duration</label><div style={{background:days?"#eef2ff":"#f9fafb",borderRadius:6,padding:"6px 9px",fontSize:13,color:days?"#6366f1":"#9ca3af",fontWeight:days?600:400}}>{days?`${days} day(s)`:"Select dates"}</div></div>
+      <div className="form-group"><label className="form-label">From *</label><input className="form-input" type="date" value={f.from} onChange={e=>setF({...f,from:e.target.value})}/></div>
+      <div className="form-group"><label className="form-label">To *</label><input className="form-input" type="date" value={f.to} onChange={e=>setF({...f,to:e.target.value})}/></div>
+    </div><div className="form-group"><label className="form-label">Reason</label><textarea className="form-textarea" value={f.reason} onChange={e=>setF({...f,reason:e.target.value})} placeholder="Brief reason..."/></div>
+    <button className="btn btn-indigo" onClick={submit} disabled={busy}>✈️ {busy?"...":"Submit"}</button></div>
+  </div>;
+}
+
+// ===== EXPENSE =====
+function ExpPg({data,setData,user,toast,setToast}){
+  const[f,setF]=useState({type:"",amount:"",desc:"",date:""}),
+  [busy,setBusy]=useState(false);
+  const submit=()=>{
+    if(!f.type||!f.amount)return alert("Fill required fields.");setBusy(true);
+    const e={id:Date.now(),mid:user.id,name:user.name,email:user.email,type:f.type,amount:parseFloat(f.amount),description:f.desc,date:f.date||new Date().toISOString().slice(0,10),status:"pending"};
+    const u=[...data.expenses,e];sv(SK.expenses,u);setData(d=>({...d,expenses:u}));syncAsana("Expense",e);
+    setF({type:"",amount:"",desc:"",date:""});setBusy(false);setToast(`Expense submitted — $${parseFloat(f.amount).toFixed(2)}.`);
+  };
+  return<div><h2 style={{fontSize:16,fontWeight:700,marginBottom:10}}>💰 Expense / Reimbursement</h2><Toast msg={toast} onClose={()=>setToast("")}/>
+    <div className="card"><div className="grid-2">
+      <div className="form-group"><label className="form-label">Name</label><input className="form-input" value={user.name} disabled style={{background:"#f9fafb"}}/></div>
+      <div className="form-group"><label className="form-label">Email</label><input className="form-input" value={user.email} disabled style={{background:"#f9fafb"}}/></div>
+      <div className="form-group"><label className="form-label">Type *</label><select className="form-select" value={f.type} onChange={e=>setF({...f,type:e.target.value})}><option value="">Select...</option>{EXP_TYPES.map(o=><option key={o}>{o}</option>)}</select></div>
+      <div className="form-group"><label className="form-label">Amount (USD) *</label><input className="form-input" type="number" step="0.01" value={f.amount} onChange={e=>setF({...f,amount:e.target.value})} placeholder="0.00"/></div>
+      <div className="form-group"><label className="form-label">Date</label><input className="form-input" type="date" value={f.date} onChange={e=>setF({...f,date:e.target.value})}/></div>
+    </div><div className="form-group"><label className="form-label">Description</label><textarea className="form-textarea" value={f.desc} onChange={e=>setF({...f,desc:e.target.value})} placeholder="Details..."/></div>
+    <button className="btn btn-amber" onClick={submit} disabled={busy}>✈️ {busy?"...":"Submit"}</button></div>
+  </div>;
+}
+
+// ===== MEDICAL =====
+function MedPg({data,setData,user,toast,setToast}){
+  const[f,setF]=useState({cat:"",amount:"",desc:"",date:""}),
+  [busy,setBusy]=useState(false),
+  cr=getCredits(data.credits,user.id),used=getMU(data.medical,user.id),rem=cr.med-used;
+  const submit=()=>{
+    if(!f.cat||!f.amount)return alert("Fill required.");
+    if(parseFloat(f.amount)>rem)return alert(`Only $${rem.toFixed(2)} left.`);setBusy(true);
+    const e={id:Date.now(),mid:user.id,name:user.name,email:user.email,category:f.cat,amount:parseFloat(f.amount),description:f.desc,date:f.date||new Date().toISOString().slice(0,10),status:"pending"};
+    const u=[...data.medical,e];sv(SK.medical,u);setData(d=>({...d,medical:u}));syncAsana("Medical",e);
+    setF({cat:"",amount:"",desc:"",date:""});setBusy(false);setToast(`Claim submitted — $${parseFloat(f.amount).toFixed(2)}.`);
+  };
+  const my=data.medical.filter(m=>m.mid===user.id).sort((a,b)=>b.id-a.id);
+  return<div><h2 style={{fontSize:16,fontWeight:700,marginBottom:3}}>🏥 Medical Reimbursement</h2><p style={{fontSize:10,color:"#6b7280",marginBottom:10}}>Unused balance → year-end bonus</p><Toast msg={toast} onClose={()=>setToast("")}/>
+    <div className="card"><PBar used={used} total={cr.med} color="#8b5cf6" label="Medical Balance"/><div style={{fontSize:11}}><strong style={{color:"#8b5cf6"}}>${rem.toFixed(2)}</strong> remaining</div></div>
+    <div className="card"><div className="grid-2">
+      <div className="form-group"><label className="form-label">Category *</label><select className="form-select" value={f.cat} onChange={e=>setF({...f,cat:e.target.value})}><option value="">Select...</option>{MED_CATS.map(o=><option key={o}>{o}</option>)}</select></div>
+      <div className="form-group"><label className="form-label">Amount *</label><input className="form-input" type="number" step="0.01" value={f.amount} onChange={e=>setF({...f,amount:e.target.value})} placeholder="0.00"/></div>
+      <div className="form-group"><label className="form-label">Date</label><input className="form-input" type="date" value={f.date} onChange={e=>setF({...f,date:e.target.value})}/></div>
+    </div><div className="form-group"><label className="form-label">Description</label><textarea className="form-textarea" value={f.desc} onChange={e=>setF({...f,desc:e.target.value})} placeholder="Provider, service..."/></div>
+    <button className="btn btn-purple" onClick={submit} disabled={busy}>✈️ {busy?"...":"Submit"}</button></div>
+    {my.length>0&&<div className="card"><h3 style={{fontSize:12,fontWeight:600,marginBottom:6}}>Your Claims</h3><table><thead><tr>{["Date","Category","Amount","Status"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{my.map(m=><tr key={m.id}><td>{m.date}</td><td>{m.category}</td><td style={{fontWeight:600}}>${m.amount.toFixed(2)}</td><td><Badge s={m.status}/></td></tr>)}</tbody></table></div>}
+  </div>;
+}
+
+// ===== TRACKER =====
+function Tracker({data,user}){
+  return<div><h2 style={{fontSize:16,fontWeight:700,marginBottom:10}}>📊 Leave Tracker — {YEAR}</h2>
+    <div className="card"><table><thead><tr>{["Member","Loc","PTO Used","PTO Left","Sick Used","Sick Left","Total"].map(h=><th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{TEAM.map(m=>{const b=getBal(data.leaves,data.credits,m.id),me=m.id===user.id;return<tr key={m.id} style={{background:me?"#f0f0ff":"transparent"}}><td style={{fontWeight:me?600:400}}>{m.name}{me&&<span style={{fontSize:8,color:"#6366f1"}}> (you)</span>}</td><td><span style={{background:m.isUS?"#dbeafe":"#fef3c7",color:m.isUS?"#1e40af":"#92400e",padding:"1px 4px",borderRadius:3,fontSize:8,fontWeight:600}}>{m.loc}</span></td><td style={{textAlign:"center",fontWeight:600,color:b.pu>0?"#6366f1":"#d1d5db"}}>{b.pu}</td><td style={{textAlign:"center",fontWeight:600,color:b.pl<=2?"#ef4444":"#10b981"}}>{b.pl}</td><td style={{textAlign:"center",fontWeight:600,color:b.su>0?"#ef4444":"#d1d5db"}}>{b.su}</td><td style={{textAlign:"center",fontWeight:600,color:b.sl<=1?"#ef4444":"#10b981"}}>{b.sl}</td><td style={{textAlign:"center",fontWeight:700}}>{b.pu+b.su}</td></tr>})}</tbody></table></div>
+    <div className="card"><h3 style={{fontSize:12,fontWeight:600,marginBottom:6}}>Approved History</h3>
+      {data.leaves.filter(l=>l.status==="approved").length===0?<p style={{color:"#9ca3af",fontSize:11}}>None yet.</p>:
+      <table><thead><tr>{["Name","Type","From","To","Days"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{data.leaves.filter(l=>l.status==="approved").sort((a,b)=>new Date(b.from)-new Date(a.from)).map(l=><tr key={l.id}><td style={{fontWeight:500}}>{l.name}</td><td>{l.type}</td><td>{l.from}</td><td>{l.to}</td><td style={{textAlign:"center",fontWeight:600}}>{l.days}</td></tr>)}</tbody></table>}
+    </div>
+    {user.isAdmin&&<div className="card"><h3 style={{fontSize:12,fontWeight:600,marginBottom:6}}>🏥 Medical — Non-US</h3>
+      <table><thead><tr>{["Name","Cap","Used","Left","Bonus"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{TEAM.filter(m=>!m.isUS).map(m=>{const c=getCredits(data.credits,m.id),u=getMU(data.medical,m.id);return<tr key={m.id}><td style={{fontWeight:500}}>{m.name}</td><td>${c.med}</td><td style={{fontWeight:600,color:"#8b5cf6"}}>${u.toFixed(2)}</td><td style={{fontWeight:600,color:"#10b981"}}>${(c.med-u).toFixed(2)}</td><td style={{fontWeight:600,color:"#f59e0b"}}>${(c.med-u).toFixed(2)}</td></tr>})}</tbody></table>
+    </div>}
+  </div>;
+}
+
+// ===== RECORDS =====
+function Records({data,setData,user}){
+  const[tab,setTab]=useState("leaves"),[flt,setFlt]=useState(""),isA=user.isAdmin;
+  const act=(type,id,status)=>{const k=type==="leaves"?SK.leaves:type==="expenses"?SK.expenses:SK.medical;const u=data[type].map(r=>r.id===id?{...r,status}:r);sv(k,u);setData(d=>({...d,[type]:u}))};
+  const fil=arr=>{let r=isA?arr:arr.filter(x=>x.mid===user.id);if(flt)r=r.filter(x=>(x.name||"").toLowerCase().includes(flt.toLowerCase())||(x.type||x.category||"").toLowerCase().includes(flt.toLowerCase()));return r.sort((a,b)=>b.id-a.id)};
+  return<div><h2 style={{fontSize:16,fontWeight:700,marginBottom:10}}>{isA?"📋 Approvals":"📋 My Records"}</h2>
+    <div className="card">
+      <div style={{display:"flex",gap:4,marginBottom:8,flexWrap:"wrap",alignItems:"center"}}>
+        {["leaves","expenses","medical"].map(t=><button key={t} onClick={()=>setTab(t)} style={{padding:"3px 10px",borderRadius:5,border:`1px solid ${tab===t?"#6366f1":"#d1d5db"}`,background:tab===t?"#eef2ff":"#fff",color:tab===t?"#4338ca":"#374151",fontWeight:600,fontSize:10,cursor:"pointer"}}>{t==="leaves"?`Leaves (${(isA?data.leaves:data.leaves.filter(l=>l.mid===user.id)).length})`:t==="expenses"?`Expenses (${(isA?data.expenses:data.expenses.filter(e=>e.mid===user.id)).length})`:`Medical (${(isA?data.medical:data.medical.filter(m=>m.mid===user.id)).length})`}</button>)}
+        <input value={flt} onChange={e=>setFlt(e.target.value)} placeholder="Filter..." style={{marginLeft:"auto",padding:"3px 7px",border:"1px solid #d1d5db",borderRadius:5,fontSize:10,width:120}}/>
+      </div>
+      <div style={{overflowX:"auto"}}>
+        {tab==="leaves"&&<table><thead><tr>{[...(isA?["Name"]:[]),"Type","From","To","Days","Reason","Status",...(isA?[""]:[])] .map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{fil(data.leaves).map(l=><tr key={l.id}>{isA&&<td style={{fontWeight:500}}>{l.name}</td>}<td>{l.type}</td><td>{l.from}</td><td>{l.to}</td><td style={{textAlign:"center"}}>{l.days}</td><td style={{color:"#6b7280",maxWidth:80,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.reason}</td><td><Badge s={l.status}/></td>{isA&&<td>{l.status==="pending"&&<span><button className="btn btn-sm btn-green" style={{padding:"2px 5px",marginRight:2}} onClick={()=>act("leaves",l.id,"approved")}>✓</button><button className="btn btn-sm btn-rose" style={{padding:"2px 5px"}} onClick={()=>act("leaves",l.id,"rejected")}>✕</button></span>}</td>}</tr>)}</tbody></table>}
+        {tab==="expenses"&&<table><thead><tr>{[...(isA?["Name"]:[]),"Type","Amt","Date","Desc","Status",...(isA?[""]:[])] .map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{fil(data.expenses).map(e=><tr key={e.id}>{isA&&<td style={{fontWeight:500}}>{e.name}</td>}<td>{e.type}</td><td style={{fontWeight:600,color:"#f59e0b"}}>${e.amount.toFixed(2)}</td><td>{e.date}</td><td style={{color:"#6b7280",maxWidth:80,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{e.description||"—"}</td><td><Badge s={e.status}/></td>{isA&&<td>{e.status==="pending"&&<span><button className="btn btn-sm btn-green" style={{padding:"2px 5px",marginRight:2}} onClick={()=>act("expenses",e.id,"approved")}>✓</button><button className="btn btn-sm btn-rose" style={{padding:"2px 5px"}} onClick={()=>act("expenses",e.id,"rejected")}>✕</button></span>}</td>}</tr>)}</tbody></table>}
+        {tab==="medical"&&<table><thead><tr>{[...(isA?["Name"]:[]),"Category","Amt","Date","Status",...(isA?[""]:[])] .map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{fil(data.medical).map(m=><tr key={m.id}>{isA&&<td style={{fontWeight:500}}>{m.name}</td>}<td>{m.category}</td><td style={{fontWeight:600,color:"#8b5cf6"}}>${m.amount.toFixed(2)}</td><td>{m.date}</td><td><Badge s={m.status}/></td>{isA&&<td>{m.status==="pending"&&<span><button className="btn btn-sm btn-green" style={{padding:"2px 5px",marginRight:2}} onClick={()=>act("medical",m.id,"approved")}>✓</button><button className="btn btn-sm btn-rose" style={{padding:"2px 5px"}} onClick={()=>act("medical",m.id,"rejected")}>✕</button></span>}</td>}</tr>)}</tbody></table>}
+      </div>
+    </div>
+  </div>;
+}
+
+// ===== MANAGE CREDITS =====
+function ManageCredits({data,setData,toast,setToast}){
+  const[edits,setEdits]=useState({});
+  const gv=(mid,f)=>{if(edits[mid]?.[f]!==undefined)return edits[mid][f];const c=data.credits[mid];return f==="pto"?c?.pto??DEF_PTO:f==="sick"?c?.sick??DEF_SICK:c?.med??MED_CAP};
+  const sv2=(mid,f,v)=>setEdits(e=>({...e,[mid]:{...(e[mid]||{}),[f]:v}}));
+  const saveAll=()=>{const u={...data.credits};for(const mid of Object.keys(edits)){const p=getCredits(data.credits,mid);u[mid]={pto:edits[mid].pto??p.pto,sick:edits[mid].sick??p.sick,med:edits[mid].med??p.med}}sv(SK.credits,u);setData(d=>({...d,credits:u}));setEdits({});setToast(`Credits updated.`)};
+  return<div><h2 style={{fontSize:16,fontWeight:700,marginBottom:10}}>🛡️ Manage Credits</h2><Toast msg={toast} onClose={()=>setToast("")}/>
+    <div className="card"><table><thead><tr>{["Member","Loc","PTO","Sick","Medical"].map(h=><th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{TEAM.map(m=>{const b=getBal(data.leaves,data.credits,m.id);return<tr key={m.id}><td style={{fontWeight:500}}>{m.name}<div style={{fontSize:9,color:"#9ca3af"}}>Used: {b.pu}P {b.su}S</div></td><td><span style={{background:m.isUS?"#dbeafe":"#fef3c7",padding:"1px 4px",borderRadius:3,fontSize:8,fontWeight:600,color:m.isUS?"#1e40af":"#92400e"}}>{m.loc}</span></td>
+        <td><input type="number" min="0" max="50" value={gv(m.id,"pto")} onChange={e=>sv2(m.id,"pto",parseInt(e.target.value)||0)} style={{width:50,padding:"3px 5px",border:"1px solid #d1d5db",borderRadius:4,fontSize:12,textAlign:"center"}}/></td>
+        <td><input type="number" min="0" max="30" value={gv(m.id,"sick")} onChange={e=>sv2(m.id,"sick",parseInt(e.target.value)||0)} style={{width:50,padding:"3px 5px",border:"1px solid #d1d5db",borderRadius:4,fontSize:12,textAlign:"center"}}/></td>
+        <td>{m.isUS?<span style={{color:"#d1d5db",fontSize:10}}>N/A</span>:<span style={{display:"flex",alignItems:"center",gap:2}}>$<input type="number" min="0" max="10000" step="100" value={gv(m.id,"med")} onChange={e=>sv2(m.id,"med",parseInt(e.target.value)||0)} style={{width:60,padding:"3px 5px",border:"1px solid #d1d5db",borderRadius:4,fontSize:12,textAlign:"center"}}/></span>}</td>
+      </tr>})}</tbody></table>
+      <div style={{marginTop:10}}><button className="btn btn-green" onClick={saveAll} disabled={!Object.keys(edits).length}>💾 Save</button>{Object.keys(edits).length>0&&<span style={{fontSize:10,color:"#f59e0b",marginLeft:8}}>⚠️ Unsaved</span>}</div>
+    </div>
+  </div>;
+}
+
+// ===== SETTINGS =====
+function Settings({user,pw,setPw,toast,setToast}){
+  const[cur,setCur]=useState(""),[nw,setNw]=useState(""),[nw2,setNw2]=useState("");
+  const go=()=>{if(cur!==(pw[user.id]||user.pin))return alert("Wrong current password.");if(nw.length<4)return alert("Min 4 chars.");if(nw!==nw2)return alert("No match.");const u={...pw,[user.id]:nw};sv(SK.passwords,u);setPw(u);setCur("");setNw("");setNw2("");setToast("Password changed!")};
+  return<div><h2 style={{fontSize:16,fontWeight:700,marginBottom:10}}>⚙️ Settings</h2><Toast msg={toast} onClose={()=>setToast("")}/>
+    <div className="card" style={{maxWidth:340}}><h3 style={{fontSize:13,fontWeight:600,marginBottom:8}}>Change Password</h3>
+      <div className="form-group"><label className="form-label">Current *</label><input className="form-input" type="password" value={cur} onChange={e=>setCur(e.target.value)}/></div>
+      <div className="form-group"><label className="form-label">New *</label><input className="form-input" type="password" value={nw} onChange={e=>setNw(e.target.value)} placeholder="Min 4 chars"/></div>
+      <div className="form-group"><label className="form-label">Confirm *</label><input className="form-input" type="password" value={nw2} onChange={e=>setNw2(e.target.value)}/></div>
+      <button className="btn btn-indigo" onClick={go}>🔑 Update</button>
+    </div>
+    <div className="card" style={{maxWidth:340}}><h3 style={{fontSize:13,fontWeight:600,marginBottom:4}}>Profile</h3><div style={{fontSize:12,lineHeight:1.7}}><div><strong>Name:</strong> {user.name}</div><div><strong>Email:</strong> {user.email}</div><div><strong>Location:</strong> {user.loc}</div><div><strong>Access:</strong> {user.isAdmin?"🛡️ Admin":"Standard"}</div></div></div>
+  </div>;
+}
+
+// ===== APP =====
+function App(){
+  const[pg,setPg]=useState("home"),[user,setUser]=useState(null),[toast,setToast]=useState(""),[side,setSide]=useState(window.innerWidth>700);
+  const[data,setData]=useState({leaves:[],expenses:[],medical:[],onboarding:[],credits:{}});
+  const[pw,setPw]=useState({});
+  useEffect(()=>{setData({leaves:ld(SK.leaves,[]),expenses:ld(SK.expenses,[]),medical:ld(SK.medical,[]),onboarding:ld(SK.onboarding,[]),credits:ld(SK.credits,{})});setPw(ld(SK.passwords,{}))},[]);
+  if(!user)return<Login onLogin={m=>{setUser(m);setPg("home")}} pw={pw}/>;
+  const isA=user.isAdmin;
+  const nav=[{id:"home",l:"Dashboard",e:"🏠"},{id:"leave",l:"Leave",e:"📅"},{id:"expense",l:"Expense",e:"💰"},...(!user.isUS?[{id:"medical",l:"Medical",e:"🏥"}]:[]),{id:"tracker",l:"Tracker",e:"📊"},{id:"records",l:isA?"Approvals":"Records",e:"📋"},...(isA?[{id:"manage",l:"Credits",e:"✏️"},{id:"onboarding",l:"Onboard",e:"🚀"}]:[]),{id:"team",l:"Team",e:"👥"},{id:"settings",l:"Settings",e:"⚙️"}];
+  return<div className="app">
+    <div className={`side${side?"":" collapsed"}`}>
+      <div className="side-head" onClick={()=>setSide(!side)}><div className="side-logo">TR</div>{side&&<div className="side-text" style={{lineHeight:1}}><div style={{fontWeight:700,fontSize:11}}>TopRank</div><div style={{fontSize:8,opacity:.5}}>Admin</div></div>}</div>
+      <nav>{nav.map(n=><div key={n.id} className={`nav-item${pg===n.id?" active":""}`} onClick={()=>setPg(n.id)}><span>{n.e}</span>{side&&<span className="side-label">{n.l}</span>}</div>)}</nav>
+      {side&&<div className="side-footer"><div style={{display:"flex",alignItems:"center",gap:5,marginBottom:4}}><div style={{width:18,height:18,borderRadius:4,background:"rgba(255,255,255,.15)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,fontWeight:700}}>{user.name.split(" ").map(n=>n[0]).join("")}</div><div style={{lineHeight:1,flex:1}}><div style={{fontSize:10}}>{user.name.split(" ")[0]}</div><div style={{fontSize:8,opacity:.5}}>{isA?"Admin":"Member"}</div></div></div><div onClick={()=>{setUser(null);setPg("home")}} style={{display:"flex",alignItems:"center",gap:4,cursor:"pointer",fontSize:10,opacity:.5}}>🚪 Sign Out</div></div>}
+    </div>
+    <div className="main">
+      {pg==="home"&&<Dash data={data} go={setPg} user={user}/>}
+      {pg==="leave"&&<LeavePg data={data} setData={setData} user={user} toast={toast} setToast={setToast}/>}
+      {pg==="expense"&&<ExpPg data={data} setData={setData} user={user} toast={toast} setToast={setToast}/>}
+      {pg==="medical"&&!user.isUS&&<MedPg data={data} setData={setData} user={user} toast={toast} setToast={setToast}/>}
+      {pg==="medical"&&user.isUS&&<div style={{padding:30,textAlign:"center",color:"#9ca3af"}}>Non-US remote only.</div>}
+      {pg==="tracker"&&<Tracker data={data} user={user}/>}
+      {pg==="records"&&<Records data={data} setData={setData} user={user}/>}
+      {pg==="manage"&&isA&&<ManageCredits data={data} setData={setData} toast={toast} setToast={setToast}/>}
+      {pg==="manage"&&!isA&&<div style={{padding:30,textAlign:"center",color:"#9ca3af"}}>🔒 Admin only.</div>}
+      {pg==="team"&&<div><h2 style={{fontSize:16,fontWeight:700,marginBottom:10}}>👥 Team</h2><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(220px,1fr))",gap:8}}>{TEAM.map(m=><div key={m.id} className="card" style={{padding:12}}><div style={{display:"flex",alignItems:"center",gap:7}}><div style={{width:32,height:32,borderRadius:8,background:"#6366f118",color:"#6366f1",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:12,flexShrink:0}}>{m.name.split(" ").map(n=>n[0]).join("")}</div><div><div style={{fontWeight:600,fontSize:12}}>{m.name}</div><div style={{fontSize:10,color:"#6b7280"}}>{m.role}</div></div></div><div style={{marginTop:6,fontSize:10,color:"#6b7280",lineHeight:1.6}}>📧 {m.email}<br/>📍 {m.loc}{m.isAdmin&&<> · <Badge s="admin"/></>}{!m.isUS&&<> · <span style={{background:"#8b5cf618",color:"#8b5cf6",padding:"0 4px",borderRadius:3,fontSize:8,fontWeight:600}}>Med Reimb.</span></>}</div></div>)}</div></div>}
+      {pg==="settings"&&<Settings user={user} pw={pw} setPw={setPw} toast={toast} setToast={setToast}/>}
+      {pg==="onboarding"&&isA&&<div style={{padding:20,color:"#6b7280",textAlign:"center"}}>Onboarding module available in the full artifact version.</div>}
+      {pg==="onboarding"&&!isA&&<div style={{padding:30,textAlign:"center",color:"#9ca3af"}}>🔒 Admin only.</div>}
+    </div>
+  </div>;
+}
+
+ReactDOM.render(<App/>,document.getElementById("root"));
+</script>
+</body>
+</html>
